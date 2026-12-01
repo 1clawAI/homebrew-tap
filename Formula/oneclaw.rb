@@ -1,8 +1,8 @@
 class Oneclaw < Formula
   desc "CLI for 1Claw — secrets management for AI agents"
   homepage "https://1claw.co"
-  url "https://registry.npmjs.org/@1claw/cli/-/cli-0.61.33.tgz"
-  sha256 "89789f8f13cb28d8aa1a27fed78b9b5c101260f8caf94ab146a39d060e57ddb4"
+  url "https://registry.npmjs.org/@1claw/cli/-/cli-0.63.5.tgz"
+  sha256 "25be6d7cba754d5f48ba31a03e7b19c5aadc34dc20b054df9397b63cb75d0436"
   license "MIT"
 
   depends_on "node"
