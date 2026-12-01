@@ -26,9 +26,12 @@ jobs:
       - name: Get current formula version
         id: formula
         run: |
-          FORMULA="Formula/1claw.rb"
+          # The formula is oneclaw.rb (class Oneclaw); Aliases/1claw keeps
+          # `brew install 1claw` working. This path said 1claw.rb after the
+          # rename, so every run failed and the tap stopped at 0.61.33.
+          FORMULA="Formula/oneclaw.rb"
           if [[ ! -f "$FORMULA" ]]; then
-            echo "::error::Missing $FORMULA (expected Homebrew formula at Formula/1claw.rb)"
+            echo "::error::Missing $FORMULA (expected Homebrew formula at Formula/oneclaw.rb)"
             exit 1
           fi
           CURRENT=$(grep -oP 'cli-\K[0-9]+\.[0-9]+\.[0-9]+' "$FORMULA" | head -1)
@@ -44,21 +47,26 @@ jobs:
 
           echo "Updating to $VERSION (sha256: $SHA)"
 
-          sed -i "s|url \"https://registry.npmjs.org/@1claw/cli/-/cli-.*\.tgz\"|url \"${URL}\"|" Formula/1claw.rb
-          sed -i "s|sha256 \".*\"|sha256 \"${SHA}\"|" Formula/1claw.rb
+          sed -i "s|url \"https://registry.npmjs.org/@1claw/cli/-/cli-.*\.tgz\"|url \"${URL}\"|" Formula/oneclaw.rb
+          sed -i "s|sha256 \".*\"|sha256 \"${SHA}\"|" Formula/oneclaw.rb
 
-          cat Formula/1claw.rb
+          cat Formula/oneclaw.rb
 
-      - name: Commit and push
+      - name: Commit through the API
         if: steps.npm.outputs.version != steps.formula.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The contents API creates the commit server-side and GitHub signs it,
+          # so it passes a "Require signed commits" rule; a token push would not.
           VERSION="${{ steps.npm.outputs.version }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Formula/1claw.rb
-          if git diff --staged --quiet; then
+          FILE="Formula/oneclaw.rb"
+          if git diff --quiet -- "$FILE"; then
             echo "Formula already at v${VERSION}; nothing to commit."
             exit 0
           fi
-          git commit -m "Update 1claw to v${VERSION}"
-          git push
+          BLOB=$(gh api "repos/${GITHUB_REPOSITORY}/contents/${FILE}?ref=${GITHUB_REF_NAME}" --jq .sha)
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/${FILE}" \
+            -f message="Update 1claw to v${VERSION}" \
+            -f content="$(base64 -w0 < "$FILE")" \
+            -f sha="$BLOB" -f branch="${GITHUB_REF_NAME}" --jq .commit.html_url
